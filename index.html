@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PERT & Fibonacci Project Estimation Model</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              850: '#172033',
+              925: '#0d1322',
+              950: '#090d16',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom scrollbar for clean technical table feel */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    input[type="range"] {
+      accent-color: #38bdf8;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen selection:bg-sky-500/30 selection:text-sky-200">
+
+  <!-- Toast Notification Banner -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-800 border border-slate-700 text-slate-100 px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-sm font-medium">
+      <span id="toast-icon" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+      <span id="toast-message">Action completed</span>
+    </div>
+  </div>
+
+  <!-- Top Navigation / Header -->
+  <header class="border-b border-slate-800/80 bg-slate-900/70 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">PERT & Fibonacci Estimator</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-medium bg-sky-500/10 text-sky-400 border border-sky-500/20">
+              v2.4 Statistical Model
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-400">Three-Point Beta Sizing, Regression Calibration & Normal Confidence Intervals</p>
+        </div>
+      </div>
+
+      <!-- Global Controls: Unit Selector & Actions -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex items-center bg-slate-950 border border-slate-800 rounded-xl p-1">
+          <span class="text-xs text-slate-400 px-2 font-medium">Unit:</span>
+          <select id="unitSelector" class="bg-slate-900 text-slate-100 text-xs font-semibold rounded-lg px-2.5 py-1.5 border border-slate-700/70 focus:outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer">
+            <option value="Hours">Hours</option>
+            <option value="Story Points">Story Points</option>
+            <option value="Days">Days</option>
+          </select>
+        </div>
+
+        <button id="btnResetSample" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+          </svg>
+          Reset Sample
+        </button>
+
+        <button id="btnExportCsv" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-lg shadow-emerald-600/20 transition flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+          </svg>
+          Export CSV
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Top KPI Strip & Regression Multiplier -->
+    <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- KPI 1: Calibrated Expected Total -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl relative overflow-hidden">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Expected Estimate (Mean)</span>
+          <span class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-sky-500/10 text-sky-400 border border-sky-500/20">Σ(O+4M+P)/6</span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <span id="kpiMean" class="text-3xl font-bold font-mono text-white">0.0</span>
+          <span class="unit-label text-sm font-medium text-slate-400">Hours</span>
+        </div>
+        <p class="mt-1.5 text-xs text-slate-400">
+          Raw PERT Sum: <span id="kpiRawMean" class="font-mono text-slate-300">0.0</span> <span class="unit-label">Hours</span>
+        </p>
+      </div>
+
+      <!-- KPI 2: Project Standard Deviation -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Project Std Dev (1σ)</span>
+          <span class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">√Σσᵢ²</span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <span id="kpiStdDev" class="text-3xl font-bold font-mono text-indigo-300">± 0.0</span>
+          <span class="unit-label text-sm font-medium text-slate-400">Hours</span>
+        </div>
+        <p class="mt-1.5 text-xs text-slate-400">
+          Total Variance (σ²): <span id="kpiVariance" class="font-mono text-slate-300">0.00</span>
+        </p>
+      </div>
+
+      <!-- KPI 3: Selected Confidence Worst-Case Quote -->
+      <div class="bg-slate-900/90 border border-sky-500/30 rounded-2xl p-5 shadow-xl bg-gradient-to-br from-slate-900 to-sky-950/30">
+        <div class="flex items-center justify-between">
+          <span id="kpiActiveCiLabel" class="text-xs font-semibold uppercase tracking-wider text-sky-400">95% Confidence Upper</span>
+          <span id="kpiActiveZLabel" class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-sky-500/20 text-sky-300 border border-sky-500/30">Z = 1.960</span>
+        </div>
+        <div class="mt-3 flex items-baseline gap-2">
+          <span id="kpiActiveUpper" class="text-3xl font-bold font-mono text-sky-300">0.0</span>
+          <span class="unit-label text-sm font-medium text-slate-400">Hours</span>
+        </div>
+        <p class="mt-1.5 text-xs text-slate-400">
+          Range: <span id="kpiActiveRange" class="font-mono text-slate-200">0.0 – 0.0</span> <span class="unit-label">Hours</span>
+        </p>
+      </div>
+
+      <!-- KPI 4: Regression / Calibration Multiplier -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between">
+            <label for="regressionSlider" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Regression Calibration</label>
+            <span id="regressionBadge" class="px-2 py-0.5 rounded-md text-xs font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">1.00x</span>
+          </div>
+          <div class="mt-3 flex items-center gap-3">
+            <input id="regressionSlider" type="range" min="0.80" max="1.50" step="0.05" value="1.00" class="w-full h-2 bg-slate-800 rounded-lg cursor-pointer" />
+          </div>
+        </div>
+        <div class="mt-2 flex items-center justify-between text-[11px] text-slate-400">
+          <span>0.80x (Fast)</span>
+          <button id="btnResetMultiplier" class="text-sky-400 hover:text-sky-300 underline cursor-pointer">Reset 1.0x</button>
+          <span>1.50x (Buffer)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Workspace: Task Spreadsheet (Left/Top) + Distribution & Confidence Panel (Right/Bottom) -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+
+      <!-- Task Management Table (7 columns on XL) -->
+      <div class="xl:col-span-7 bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl overflow-hidden flex flex-col">
+        <div class="p-4 sm:p-5 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <span>Project Work Breakdown & Fibonacci Sizing</span>
+              <span id="taskCountBadge" class="px-2 py-0.5 text-xs font-mono rounded-full bg-slate-800 text-slate-300 border border-slate-700">0 tasks</span>
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">Allowed Fibonacci values: <span class="font-mono text-slate-300">1, 2, 3, 5, 8, 13, 21</span> (tasks &gt; 21 must be split).</p>
+          </div>
+
+          <button id="btnAddTask" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold shadow-lg shadow-sky-600/20 transition flex items-center justify-center gap-1.5 shrink-0 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            Add Task
+          </button>
+        </div>
+
+        <!-- Responsive Table Container -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-950/70 border-b border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <th class="py-3 pl-4 pr-2 w-8 text-center">#</th>
+                <th class="py-3 px-2 min-w-[180px]">Task Name</th>
+                <th class="py-3 px-2 text-center w-24">
+                  <span class="text-emerald-400">Best (O)</span>
+                </th>
+                <th class="py-3 px-2 text-center w-24">
+                  <span class="text-sky-400">Avg (M)</span>
+                </th>
+                <th class="py-3 px-2 text-center w-24">
+                  <span class="text-amber-400">Worst (P)</span>
+                </th>
+                <th class="py-3 px-2 text-right w-24">Expected (μ)</th>
+                <th class="py-3 px-2 text-right w-20">StdDev (σ)</th>
+                <th class="py-3 pl-2 pr-4 text-center w-12"></th>
+              </tr>
+            </thead>
+            <tbody id="taskTableBody" class="divide-y divide-slate-800/70 text-sm">
+              <!-- Dynamic Task Rows Inserted Here -->
+            </tbody>
+            <tfoot>
+              <tr class="bg-slate-950/90 border-t-2 border-slate-700 font-mono text-xs sm:text-sm font-semibold">
+                <td colspan="2" class="py-3.5 pl-4 pr-2 text-slate-300 font-sans">
+                  Spreadsheet Column Totals <span class="text-xs font-normal text-slate-500">(Uncalibrated Base)</span>
+                </td>
+                <td id="footSumBest" class="py-3.5 px-2 text-center text-emerald-400">0</td>
+                <td id="footSumAvg" class="py-3.5 px-2 text-center text-sky-400">0</td>
+                <td id="footSumWorst" class="py-3.5 px-2 text-center text-amber-400">0</td>
+                <td id="footSumExpected" class="py-3.5 px-2 text-right text-white">0.00</td>
+                <td id="footTotalSigma" class="py-3.5 px-2 text-right text-indigo-300" title="Root Sum of Squares: √Σσᵢ²">0.00</td>
+                <td class="py-3.5 pr-4"></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+
+        <!-- Naive Sum vs Statistical Reality Callout -->
+        <div class="p-4 bg-slate-950/50 border-t border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-400">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+            <span>Naive Worst-Case Sum (<span id="naiveWorstSum" class="font-mono text-amber-300">0</span> <span class="unit-label">Hours</span>) overestimates risk because tasks don't all fail simultaneously.</span>
+          </div>
+          <span class="font-mono text-[11px] text-slate-500 shrink-0">σ_total = √(σ₁² + σ₂² + ... + σₙ²)</span>
+        </div>
+      </div>
+
+      <!-- Right Column: Normal Distribution Curve & Confidence Intervals (5 columns on XL) -->
+      <div class="xl:col-span-5 space-y-6">
+
+        <!-- Normal Distribution Bell Curve Card -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-white">Normal Distribution Bell Curve</h2>
+              <p class="text-xs text-slate-400">Shaded area shows <span id="chartCiText" class="text-sky-400 font-semibold">95% Confidence</span> interval</p>
+            </div>
+            <!-- Quick Confidence Interval Selector Pills -->
+            <div class="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800" id="ciPillGroup">
+              <button data-ci="68" class="ci-pill px-2.5 py-1 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-white transition cursor-pointer">68%</button>
+              <button data-ci="90" class="ci-pill px-2.5 py-1 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-white transition cursor-pointer">90%</button>
+              <button data-ci="95" class="ci-pill px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-sky-600 text-white shadow transition cursor-pointer">95%</button>
+              <button data-ci="98" class="ci-pill px-2.5 py-1 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-white transition cursor-pointer">98%</button>
+            </div>
+          </div>
+
+          <!-- Responsive Canvas Container -->
+          <div class="relative w-full h-60 sm:h-64 bg-slate-950/80 border border-slate-800/90 rounded-xl overflow-hidden">
+            <canvas id="bellCurveCanvas" class="w-full h-full block"></canvas>
+          </div>
+
+          <!-- Legend under chart -->
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 font-mono">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-sm bg-emerald-400/80 inline-block"></span>
+              <span>Lower (Best): <strong id="legendLower" class="text-emerald-300">0.0</strong></span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-sm bg-white inline-block"></span>
+              <span>Mean (μ): <strong id="legendMean" class="text-white">0.0</strong></span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-sm bg-sky-400 inline-block"></span>
+              <span>Upper (Worst): <strong id="legendUpper" class="text-sky-300">0.0</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Confidence Intervals Summary Table -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-bold text-white">Confidence Interval Matrix</h2>
+              <p class="text-xs text-slate-400">Click any row to highlight on the bell curve</p>
+            </div>
+            <span class="text-xs font-mono text-slate-400">μ ± (Z × σ)</span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-950/70 border-b border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  <th class="py-2.5 pl-4 pr-2">Confidence</th>
+                  <th class="py-2.5 px-2 text-center">Z-Score</th>
+                  <th class="py-2.5 px-2 text-right text-emerald-400">Best (Lower)</th>
+                  <th class="py-2.5 px-2 text-right text-slate-200">Expected</th>
+                  <th class="py-2.5 pl-2 pr-4 text-right text-sky-400">Worst (Upper)</th>
+                </tr>
+              </thead>
+              <tbody id="ciTableBody" class="divide-y divide-slate-800/70 text-xs sm:text-sm font-mono">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Formula Reference Footer -->
+    <section class="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-5">
+      <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Spreadsheet Mathematical Reference</h3>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs text-slate-300">
+        <div class="bg-slate-950/60 border border-slate-800/70 rounded-xl p-3.5">
+          <div class="font-semibold text-sky-400 mb-1">1. PERT Task Expected Value</div>
+          <div class="font-mono text-slate-200 mb-1">μᵢ = (O + 4M + P) / 6</div>
+          <p class="text-slate-400 text-[11px]">Weights the Most Likely (M) estimate 4× to model a right-skewed Beta distribution.</p>
+        </div>
+        <div class="bg-slate-950/60 border border-slate-800/70 rounded-xl p-3.5">
+          <div class="font-semibold text-indigo-400 mb-1">2. Task & Project Dispersion</div>
+          <div class="font-mono text-slate-200 mb-1">σᵢ = (P - O) / 6 &nbsp;|&nbsp; σ = √Σσᵢ²</div>
+          <p class="text-slate-400 text-[11px]">Variances sum across independent tasks, reducing relative uncertainty at scale.</p>
+        </div>
+        <div class="bg-slate-950/60 border border-slate-800/70 rounded-xl p-3.5">
+          <div class="font-semibold text-amber-400 mb-1">3. Regression Calibration</div>
+          <div class="font-mono text-slate-200 mb-1">μ_cal = k · μ &nbsp;|&nbsp; σ_cal = k · σ</div>
+          <p class="text-slate-400 text-[11px]">Applies historical team velocity slope (k) derived from actual vs. estimated regression.</p>
+        </div>
+        <div class="bg-slate-950/60 border border-slate-800/70 rounded-xl p-3.5">
+          <div class="font-semibold text-emerald-400 mb-1">4. Normal Confidence Bounds</div>
+          <div class="font-mono text-slate-200 mb-1">CI = μ_cal ± (Z · σ_cal)</div>
+          <p class="text-slate-400 text-[11px]">Upper bound gives the client quote at 90% (1.645σ), 95% (1.96σ), or 98% (2.326σ) certainty.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /**
+     * PERT & Fibonacci Project Estimation Model
+     * Strict Fibonacci scale: 1, 2, 3, 5, 8, 13, 21
+     */
+    const FIBONACCI_VALUES = [1, 2, 3, 5, 8, 13, 21];
+
+    const CONFIDENCE_LEVELS = [
+      { id: '68', label: '68% (1σ)', shortLabel: '68% Confidence', z: 1.000, desc: '1 Standard Deviation' },
+      { id: '90', label: '90% CI',   shortLabel: '90% Confidence', z: 1.645, desc: 'Standard Agile Buffer' },
+      { id: '95', label: '95% CI',   shortLabel: '95% Confidence', z: 1.960, desc: 'Recommended Client Quote' },
+      { id: '98', label: '98% CI',   shortLabel: '98% Confidence', z: 2.326, desc: 'High-Risk / Fixed-Bid' }
+    ];
+
+    const SAMPLE_TASKS = [
+      { id: 1, name: 'Create database schema', best: 3, avg: 5, worst: 8 },
+      { id: 2, name: 'OAuth2 & RBAC API authentication', best: 5, avg: 8, worst: 13 },
+      { id: 3, name: 'Core REST endpoints & validation', best: 5, avg: 8, worst: 21 },
+      { id: 4, name: 'Responsive UI component library', best: 3, avg: 5, worst: 13 },
+      { id: 5, name: 'Data ingestion pipeline & worker queue', best: 8, avg: 13, worst: 21 },
+      { id: 6, name: 'Automated E2E test suite & CI/CD', best: 2, avg: 3, worst: 8 }
+    ];
+
+    // Application State
+    let state = {
+      tasks: JSON.parse(JSON.stringify(SAMPLE_TASKS)),
+      nextId: 7,
+      unit: 'Hours',
+      multiplier: 1.00,
+      selectedCi: '95'
+    };
+
+    // DOM References
+    const taskTableBody = document.getElementById('taskTableBody');
+    const ciTableBody = document.getElementById('ciTableBody');
+    const unitSelector = document.getElementById('unitSelector');
+    const regressionSlider = document.getElementById('regressionSlider');
+    const regressionBadge = document.getElementById('regressionBadge');
+    const canvas = document.getElementById('bellCurveCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // Toast notification helper
+    let toastTimeout = null;
+    function showToast(message, type = 'success') {
+      const toast = document.getElementById('toast');
+      const icon = document.getElementById('toast-icon');
+      const msg = document.getElementById('toast-message');
+
+      msg.textContent = message;
+      icon.className = `w-2.5 h-2.5 rounded-full ${
+        type === 'warning' ? 'bg-amber-400' : type === 'info' ? 'bg-sky-400' : 'bg-emerald-400'
+      }`;
+
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2800);
+    }
+
+    /**
+     * Enforces Fibonacci constraint: Best <= Average <= Worst
+     * Automatically adjusts adjacent values if user picks an out-of-order Fibonacci number.
+     */
+    function updateTaskEstimate(taskId, field, rawValue) {
+      const val = parseInt(rawValue, 10);
+      if (!FIBONACCI_VALUES.includes(val)) return;
+
+      const task = state.tasks.find(t => t.id === taskId);
+      if (!task) return;
+
+      let adjusted = false;
+
+      if (field === 'best') {
+        task.best = val;
+        if (task.avg < task.best) {
+          task.avg = task.best;
+          adjusted = true;
+        }
+        if (task.worst < task.avg) {
+          task.worst = task.avg;
+          adjusted = true;
+        }
+      } else if (field === 'avg') {
+        task.avg = val;
+        if (task.best > task.avg) {
+          task.best = task.avg;
+          adjusted = true;
+        }
+        if (task.worst < task.avg) {
+          task.worst = task.avg;
+          adjusted = true;
+        }
+      } else if (field === 'worst') {
+        task.worst = val;
+        if (task.avg > task.worst) {
+          task.avg = task.worst;
+          adjusted = true;
+        }
+        if (task.best > task.avg) {
+          task.best = task.avg;
+          adjusted = true;
+        }
+      }
+
+      if (adjusted) {
+        showToast('Adjusted bounds to maintain Best ≤ Avg ≤ Worst', 'info');
+      }
+
+      recalculateAndRender();
+    }
+
+    function updateTaskName(taskId, newName) {
+      const task = state.tasks.find(t => t.id === taskId);
+      if (task) {
+        task.name = newName;
+      }
+    }
+
+    function addTask() {
+      state.tasks.push({
+        id: state.nextId++,
+        name: `New Feature / Task #${state.tasks.length + 1}`,
+        best: 2,
+        avg: 3,
+        worst: 5
+      });
+      recalculateAndRender();
+      showToast('Added new Fibonacci task row', 'success');
+    }
+
+    function removeTask(taskId) {
+      if (state.tasks.length <= 1) {
+        showToast('At least one task is required for estimation', 'warning');
+        return;
+      }
+      state.tasks = state.tasks.filter(t => t.id !== taskId);
+      recalculateAndRender();
+      showToast('Task removed from model', 'info');
+    }
+
+    /**
+     * Core Statistical Engine (PERT + Central Limit Theorem + Regression Multiplier)
+     */
+    function computeStatistics() {
+      let sumBest = 0;
+      let sumAvg = 0;
+      let sumWorst = 0;
+      let rawMeanTotal = 0;
+      let totalVariance = 0;
+
+      const enrichedTasks = state.tasks.map(task => {
+        const expected = (task.best + 4 * task.avg + task.worst) / 6;
+        const stdDev = (task.worst - task.best) / 6;
+        const variance = Math.pow(stdDev, 2);
+
+        sumBest += task.best;
+        sumAvg += task.avg;
+        sumWorst += task.worst;
+        rawMeanTotal += expected;
+        totalVariance += variance;
+
+        return {
+          ...task,
+          expected,
+          stdDev,
+          variance
+        };
+      });
+
+      const rawStdDevTotal = Math.sqrt(totalVariance);
+
+      // Apply regression / velocity calibration multiplier
+      const k = state.multiplier;
+      const calibratedMean = rawMeanTotal * k;
+      const calibratedStdDev = rawStdDevTotal * k;
+      const calibratedVariance = Math.pow(calibratedStdDev, 2);
+
+      // Compute confidence intervals
+      const intervals = CONFIDENCE_LEVELS.map(ci => {
+        const margin = ci.z * calibratedStdDev;
+        const lower = Math.max(0, calibratedMean - margin);
+        const upper = calibratedMean + margin;
+        return {
+          ...ci,
+          lower,
+          mean: calibratedMean,
+          upper,
+          margin
+        };
+      });
+
+      return {
+        enrichedTasks,
+        sumBest,
+        sumAvg,
+        sumWorst,
+        rawMeanTotal,
+        rawStdDevTotal,
+        calibratedMean,
+        calibratedStdDev,
+        calibratedVariance,
+        intervals
+      };
+    }
+
+    /**
+     * Renders Task Table Rows, Summary Totals, KPI Cards, Confidence Matrix, and Bell Curve
+     */
+    function recalculateAndRender() {
+      const stats = computeStatistics();
+
+      // Update unit labels everywhere
+      document.querySelectorAll('.unit-label').forEach(el => {
+        el.textContent = state.unit;
+      });
+
+      // Update task count badge
+      document.getElementById('taskCountBadge').textContent = `${stats.enrichedTasks.length} ${stats.enrichedTasks.length === 1 ? 'task' : 'tasks'}`;
+
+      // Render Task Table Body
+      taskTableBody.innerHTML = '';
+      stats.enrichedTasks.forEach((task, idx) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-800/40 transition-colors group';
+
+        const makeFibSelect = (field, selectedVal, colorClass) => {
+          const options = FIBONACCI_VALUES.map(v =>
+            `<option value="${v}" ${v === selectedVal ? 'selected' : ''}>${v}</option>`
+          ).join('');
+          return `
+            <select
+              aria-label="${field} estimate for ${task.name}"
+              onchange="updateTaskEstimate(${task.id}, '${field}', this.value)"
+              class="w-16 bg-slate-950 border border-slate-700/80 hover:border-slate-500 rounded-lg px-2 py-1.5 text-center font-mono text-xs sm:text-sm font-semibold ${colorClass} focus:outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer transition"
+            >
+              ${options}
+            </select>
+          `;
+        };
+
+        tr.innerHTML = `
+          <td class="py-2.5 pl-4 pr-2 text-center font-mono text-xs text-slate-500">${idx + 1}</td>
+          <td class="py-2.5 px-2">
+            <input
+              type="text"
+              value="${task.name.replace(/"/g, '&quot;')}"
+              oninput="updateTaskName(${task.id}, this.value)"
+              placeholder="Enter task description..."
+              class="w-full bg-transparent border border-transparent hover:border-slate-700 focus:border-sky-500 focus:bg-slate-950 rounded-lg px-2.5 py-1.5 text-slate-100 text-xs sm:text-sm font-medium focus:outline-none transition"
+            />
+          </td>
+          <td class="py-2.5 px-2 text-center">${makeFibSelect('best', task.best, 'text-emerald-400')}</td>
+          <td class="py-2.5 px-2 text-center">${makeFibSelect('avg', task.avg, 'text-sky-400')}</td>
+          <td class="py-2.5 px-2 text-center">${makeFibSelect('worst', task.worst, 'text-amber-400')}</td>
+          <td class="py-2.5 px-2 text-right font-mono text-xs sm:text-sm font-semibold text-white">${task.expected.toFixed(2)}</td>
+          <td class="py-2.5 px-2 text-right font-mono text-xs sm:text-sm text-indigo-300">${task.stdDev.toFixed(2)}</td>
+          <td class="py-2.5 pl-2 pr-4 text-center">
+            <button
+              onclick="removeTask(${task.id})"
+              title="Delete task"
+              class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+              </svg>
+            </button>
+          </td>
+        `;
+        taskTableBody.appendChild(tr);
+      });
+
+      // Update Table Footer Totals
+      document.getElementById('footSumBest').textContent = stats.sumBest;
+      document.getElementById('footSumAvg').textContent = stats.sumAvg;
+      document.getElementById('footSumWorst').textContent = stats.sumWorst;
+      document.getElementById('footSumExpected').textContent = stats.rawMeanTotal.toFixed(2);
+      document.getElementById('footTotalSigma').textContent = stats.rawStdDevTotal.toFixed(2);
+      document.getElementById('naiveWorstSum').textContent = stats.sumWorst;
+
+      // Update KPI Cards
+      document.getElementById('kpiMean').textContent = stats.calibratedMean.toFixed(1);
+      document.getElementById('kpiRawMean').textContent = stats.rawMeanTotal.toFixed(1);
+      document.getElementById('kpiStdDev').textContent = `± ${stats.calibratedStdDev.toFixed(1)}`;
+      document.getElementById('kpiVariance').textContent = stats.calibratedVariance.toFixed(2);
+
+      const activeInterval = stats.intervals.find(i => i.id === state.selectedCi) || stats.intervals[2];
+      document.getElementById('kpiActiveCiLabel').textContent = `${activeInterval.shortLabel} Upper`;
+      document.getElementById('kpiActiveZLabel').textContent = `Z = ${activeInterval.z.toFixed(3)}`;
+      document.getElementById('kpiActiveUpper').textContent = activeInterval.upper.toFixed(1);
+      document.getElementById('kpiActiveRange').textContent = `${activeInterval.lower.toFixed(1)} – ${activeInterval.upper.toFixed(1)}`;
+
+      // Update Chart Header & Legend
+      document.getElementById('chartCiText').textContent = activeInterval.shortLabel;
+      document.getElementById('legendLower').textContent = activeInterval.lower.toFixed(1);
+      document.getElementById('legendMean').textContent = activeInterval.mean.toFixed(1);
+      document.getElementById('legendUpper').textContent = activeInterval.upper.toFixed(1);
+
+      // Update Confidence Interval Pills
+      document.querySelectorAll('.ci-pill').forEach(btn => {
+        if (btn.dataset.ci === state.selectedCi) {
+          btn.className = 'ci-pill px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-sky-600 text-white shadow transition cursor-pointer';
+        } else {
+          btn.className = 'ci-pill px-2.5 py-1 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-white transition cursor-pointer';
+        }
+      });
+
+      // Render Confidence Interval Matrix Table
+      ciTableBody.innerHTML = '';
+      stats.intervals.forEach(ci => {
+        const isSelected = ci.id === state.selectedCi;
+        const tr = document.createElement('tr');
+        tr.className = `cursor-pointer transition-colors ${
+          isSelected
+            ? 'bg-sky-500/15 hover:bg-sky-500/20'
+            : 'hover:bg-slate-800/50'
+        }`;
+        tr.onclick = () => {
+          state.selectedCi = ci.id;
+          recalculateAndRender();
+        };
+
+        tr.innerHTML = `
+          <td class="py-3 pl-4 pr-2 font-sans">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full ${isSelected ? 'bg-sky-400' : 'bg-slate-600'}"></span>
+              <div>
+                <div class="font-bold ${isSelected ? 'text-sky-300' : 'text-slate-200'}">${ci.label}</div>
+                <div class="text-[10px] text-slate-400">${ci.desc}</div>
+              </div>
+            </div>
+          </td>
+          <td class="py-3 px-2 text-center text-slate-400 text-xs">${ci.z.toFixed(3)}</td>
+          <td class="py-3 px-2 text-right font-semibold text-emerald-400">${ci.lower.toFixed(1)}</td>
+          <td class="py-3 px-2 text-right font-semibold text-slate-200">${ci.mean.toFixed(1)}</td>
+          <td class="py-3 pl-2 pr-4 text-right font-bold ${isSelected ? 'text-sky-300 text-base' : 'text-sky-400'}">${ci.upper.toFixed(1)}</td>
+        `;
+        ciTableBody.appendChild(tr);
+      });
+
+      // Draw Normal Distribution Bell Curve
+      drawBellCurve(stats.calibratedMean, stats.calibratedStdDev, activeInterval);
+    }
+
+    /**
+     * Renders a crisp High-DPI Normal Distribution Bell Curve on HTML5 Canvas
+     */
+    function drawBellCurve(mean, stdDev, activeInterval) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.scale(dpr, dpr);
+
+      const width = rect.width;
+      const height = rect.height;
+
+      // Clear background
+      ctx.clearRect(0, 0, width, height);
+
+      // Guard against zero standard deviation (e.g., if all tasks have Best == Avg == Worst)
+      const effectiveSigma = Math.max(stdDev, 0.25);
+
+      const padLeft = 28;
+      const padRight = 28;
+      const padTop = 26;
+      const padBottom = 36;
+      const plotWidth = width - padLeft - padRight;
+      const plotHeight = height - padTop - padBottom;
+
+      // X-axis domain: mean ± 3.5 standard deviations
+      const minX = mean - 3.5 * effectiveSigma;
+      const maxX = mean + 3.5 * effectiveSigma;
+
+      const xToPx = (x) => padLeft + ((x - minX) / (maxX - minX)) * plotWidth;
+
+      // Standard Normal PDF scaled so peak is at 88% of plotHeight
+      const pdf = (x) => {
+        const z = (x - mean) / effectiveSigma;
+        return Math.exp(-0.5 * z * z);
+      };
+      const yToPx = (density) => padTop + plotHeight - density * (plotHeight * 0.88);
+
+      // Draw subtle horizontal grid lines
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+      ctx.lineWidth = 1;
+      [0.25, 0.5, 0.75, 1.0].forEach(level => {
+        const y = yToPx(level);
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(width - padRight, y);
+        ctx.stroke();
+      });
+
+      // Fill shaded confidence interval region
+      const ciStart = Math.max(minX, activeInterval.lower);
+      const ciEnd = Math.min(maxX, activeInterval.upper);
+
+      if (ciEnd > ciStart) {
+        const grad = ctx.createLinearGradient(0, padTop, 0, padTop + plotHeight);
+        grad.addColorStop(0, 'rgba(56, 189, 248, 0.42)');
+        grad.addColorStop(1, 'rgba(56, 189, 248, 0.06)');
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(xToPx(ciStart), padTop + plotHeight);
+
+        const steps = 140;
+        for (let i = 0; i <= steps; i++) {
+          const x = ciStart + (i / steps) * (ciEnd - ciStart);
+          ctx.lineTo(xToPx(x), yToPx(pdf(x)));
+        }
+
+        ctx.lineTo(xToPx(ciEnd), padTop + plotHeight);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Draw full bell curve outline
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      const totalSteps = 200;
+      for (let i = 0; i <= totalSteps; i++) {
+        const x = minX + (i / totalSteps) * (maxX - minX);
+        const px = xToPx(x);
+        const py = yToPx(pdf(x));
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      // Draw baseline X-axis
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(padLeft, padTop + plotHeight);
+      ctx.lineTo(width - padRight, padTop + plotHeight);
+      ctx.stroke();
+
+      // Helper for vertical marker lines + labels
+      const drawVerticalMarker = (val, color, labelTop, dashed = true) => {
+        if (val < minX || val > maxX) return;
+        const px = xToPx(val);
+        const topY = yToPx(pdf(val));
+        const bottomY = padTop + plotHeight;
+
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.5;
+        if (dashed) ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(px, topY);
+        ctx.lineTo(px, bottomY);
+        ctx.stroke();
+        ctx.restore();
+
+        // Bottom X-axis numeric label
+        ctx.fillStyle = color;
+        ctx.font = '600 11px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(val.toFixed(1), px, bottomY + 16);
+
+        // Top tag if requested
+        if (labelTop) {
+          ctx.font = '600 10px "Inter", sans-serif';
+          ctx.fillText(labelTop, px, Math.max(13, topY - 7));
+        }
+      };
+
+      // Draw Lower Bound, Mean, and Upper Bound markers
+      drawVerticalMarker(activeInterval.lower, '#34d399', 'Best', true);
+      drawVerticalMarker(mean, '#f8fafc', `μ = ${mean.toFixed(1)}`, false);
+      drawVerticalMarker(activeInterval.upper, '#38bdf8', 'Worst', true);
+    }
+
+    /**
+     * Export Spreadsheet + Confidence Summary to CSV
+     */
+    function exportToCsv() {
+      const stats = computeStatistics();
+      const lines = [];
+
+      lines.push(['PERT & FIBONACCI PROJECT ESTIMATION REPORT']);
+      lines.push(['Unit', state.unit, 'Regression Multiplier', `${state.multiplier.toFixed(2)}x`]);
+      lines.push([]);
+      lines.push(['Task #', 'Task Name', 'Best (O)', 'Most Likely (M)', 'Worst (P)', 'PERT Expected (u)', 'Std Dev (sigma)', 'Variance (sigma^2)']);
+
+      stats.enrichedTasks.forEach((t, i) => {
+        const safeName = `"${t.name.replace(/"/g, '""')}"`;
+        lines.push([
+          i + 1,
+          safeName,
+          t.best,
+          t.avg,
+          t.worst,
+          t.expected.toFixed(3),
+          t.stdDev.toFixed(3),
+          t.variance.toFixed(3)
+        ]);
+      });
+
+      lines.push([
+        'TOTAL',
+        'Uncalibrated Sum',
+        stats.sumBest,
+        stats.sumAvg,
+        stats.sumWorst,
+        stats.rawMeanTotal.toFixed(3),
+        stats.rawStdDevTotal.toFixed(3),
+        Math.pow(stats.rawStdDevTotal, 2).toFixed(3)
+      ]);
+
+      lines.push([]);
+      lines.push(['CONFIDENCE INTERVAL SUMMARY (CALIBRATED)']);
+      lines.push(['Confidence Level', 'Z-Score', `Best Case Lower (${state.unit})`, `Expected Mean (${state.unit})`, `Worst Case Upper (${state.unit})`]);
+
+      stats.intervals.forEach(ci => {
+        lines.push([
+          ci.label,
+          ci.z.toFixed(3),
+          ci.lower.toFixed(2),
+          ci.mean.toFixed(2),
+          ci.upper.toFixed(2)
+        ]);
+      });
+
+      const csvContent = lines.map(row => row.join(',')).join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', `pert_fibonacci_estimate_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showToast('Exported CSV estimation report', 'success');
+    }
+
+    // Event Listeners
+    document.getElementById('btnAddTask').addEventListener('click', addTask);
+
+    document.getElementById('btnResetSample').addEventListener('click', () => {
+      state.tasks = JSON.parse(JSON.stringify(SAMPLE_TASKS));
+      state.nextId = 7;
+      state.multiplier = 1.00;
+      regressionSlider.value = '1.00';
+      regressionBadge.textContent = '1.00x';
+      recalculateAndRender();
+      showToast('Reset to sample project tasks', 'info');
+    });
+
+    document.getElementById('btnExportCsv').addEventListener('click', exportToCsv);
+
+    unitSelector.addEventListener('change', (e) => {
+      state.unit = e.target.value;
+      recalculateAndRender();
+    });
+
+    regressionSlider.addEventListener('input', (e) => {
+      state.multiplier = parseFloat(e.target.value);
+      regressionBadge.textContent = `${state.multiplier.toFixed(2)}x`;
+      recalculateAndRender();
+    });
+
+    document.getElementById('btnResetMultiplier').addEventListener('click', () => {
+      state.multiplier = 1.00;
+      regressionSlider.value = '1.00';
+      regressionBadge.textContent = '1.00x';
+      recalculateAndRender();
+      showToast('Reset regression calibration to 1.00x', 'info');
+    });
+
+    document.querySelectorAll('.ci-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.selectedCi = btn.dataset.ci;
+        recalculateAndRender();
+      });
+    });
+
+    // Redraw canvas cleanly on window resize
+    window.addEventListener('resize', () => {
+      const stats = computeStatistics();
+      const activeInterval = stats.intervals.find(i => i.id === state.selectedCi) || stats.intervals[2];
+      drawBellCurve(stats.calibratedMean, stats.calibratedStdDev, activeInterval);
+    });
+
+    // Initial render on load
+    window.addEventListener('DOMContentLoaded', () => {
+      recalculateAndRender();
+    });
+  </script>
+</body>
+</html>
